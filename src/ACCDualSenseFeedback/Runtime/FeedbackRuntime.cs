@@ -39,8 +39,14 @@ internal sealed class FeedbackRuntime : IDisposable
     private int _accProcessId;
     private int _accLive;
     private Exception? _backgroundFailure;
+    private bool _openDsPassthrough;
 
     public Exception? BackgroundFailure => Volatile.Read(ref _backgroundFailure);
+
+    // OpenDS（蓝牙转虚拟 USB 的桥接工具）运行时，手柄输入已由它交给游戏。
+    // 此时本工具只向虚拟手柄写输出，不再创建 ViGEm 虚拟手柄，也不读取手柄输入，
+    // 否则游戏会看到两个手柄，并和本工具争抢输入报告。
+    internal static bool IsOpenDsRunning() => Process.GetProcessesByName("opends").Length != 0;
 
     public FeedbackRuntime(
         bool dryRun,
@@ -73,7 +79,15 @@ internal sealed class FeedbackRuntime : IDisposable
     public void Run(CancellationToken cancellationToken)
     {
         _running = true;
-        if (!_dryRun)
+        _openDsPassthrough = IsOpenDsRunning();
+        if (!_dryRun && _openDsPassthrough)
+        {
+            // 直通模式拿不到陀螺仪输入，体感转向不可用。
+            VirtualXboxBridge.PublishStoppedGyro(inputFailed: false);
+            if (_useConsoleUi)
+                ConsoleUi.Notice("OpenDS passthrough", "Output only. Controller input stays with OpenDS; gyro steering is unavailable.");
+        }
+        else if (!_dryRun)
         {
             _inputBridge = new VirtualXboxBridge(
                 () => _telemetryUpdated.Set(),
@@ -160,7 +174,8 @@ internal sealed class FeedbackRuntime : IDisposable
                     nativeSmallMotor,
                     leftTriggerMode,
                     rightTriggerMode,
-                    GyroControlState.Current));
+                    GyroControlState.Current,
+                    _openDsPassthrough));
                 nextStatus = now + Stopwatch.Frequency;
             }
         }
@@ -268,12 +283,17 @@ internal sealed class FeedbackRuntime : IDisposable
 
                 if (!_dryRun && device is null && now >= nextReconnect)
                 {
-                    device = _inputBridge is null ? null : DualSenseHidDevice.TryOpen(_inputBridge.DeviceInfo);
+                    // 直通模式下当前可见的 USB 设备就是 OpenDS 的虚拟手柄，直接打开它写输出。
+                    device = _openDsPassthrough
+                        ? DualSenseHidDevice.TryOpenFirst()
+                        : _inputBridge is null ? null : DualSenseHidDevice.TryOpen(_inputBridge.DeviceInfo);
                     nextReconnect = now + Stopwatch.Frequency;
                     if (device is not null)
                     {
                         Volatile.Write(ref _dualSenseConnected, 1);
-                        if (_useConsoleUi)
+                        if (_useConsoleUi && _openDsPassthrough)
+                            ConsoleUi.Ready("Feedback output", "DualSense connected through OpenDS passthrough.");
+                        else if (_useConsoleUi)
                             ConsoleUi.Ready("Feedback output", $"DualSense connected via {device.Info.Transport}.");
                     }
                 }

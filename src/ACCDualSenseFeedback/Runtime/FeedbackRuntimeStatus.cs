@@ -15,4 +15,6 @@ internal readonly record struct FeedbackRuntimeStatus(
     byte NativeSmallMotor,
     int LeftTriggerMode,
     int RightTriggerMode,
-    GyroRuntimeStatus? Gyro = null);
+    GyroRuntimeStatus? Gyro = null,
+    // 是否处于 OpenDS 直通模式（只写手柄输出，不桥接输入）。
+    bool OpenDsPassthrough = false);

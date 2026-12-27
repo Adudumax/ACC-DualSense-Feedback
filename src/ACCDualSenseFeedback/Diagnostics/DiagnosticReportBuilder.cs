@@ -96,6 +96,8 @@ internal static partial class DiagnosticReportBuilder
         report.AppendLine($"Telemetry packet: {value.Telemetry.PacketId}");
         report.AppendLine($"Telemetry age ms: {(double.IsNaN(telemetryAgeMs) ? "never observed" : telemetryAgeMs.ToString("F1"))}");
         report.AppendLine($"Input bridge: {(value.InputBridgeConnected ? "created" : "not created")}");
+        // 便于诊断时区分：是 OpenDS 直通模式，还是普通的 ViGEm 桥接模式。
+        report.AppendLine($"OpenDS passthrough: {value.OpenDsPassthrough}");
         report.AppendLine($"Frames read/written: {value.FramesRead}/{value.FramesWritten}");
         report.AppendLine($"Native rumble large/small: {value.NativeLargeMotor}/{value.NativeSmallMotor}");
         report.AppendLine($"Trigger modes L/R: 0x{value.LeftTriggerMode:X2}/0x{value.RightTriggerMode:X2}");
