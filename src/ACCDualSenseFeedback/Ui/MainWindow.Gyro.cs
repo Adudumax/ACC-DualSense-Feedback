@@ -275,6 +275,8 @@ public partial class MainWindow
     private string GyroHomeDetail()
     {
         if (_profile.ActivePreset != FeedbackPreset.Custom || !GyroSettingsState.Current.Enabled) return "DualSense connected. ACC telemetry live.";
+        // OpenDS 直通模式下没有手柄输入，体感不可用，避免误显示“需要处理”。
+        if (_lastRuntimeStatus?.OpenDsPassthrough == true) return "ACC live · Gyro is unavailable with OpenDS.";
         return GyroControlState.Current.State switch
         {
             GyroRuntimeState.Active => "ACC live · Gyro active.", GyroRuntimeState.StickTakeover => "ACC live · Stick control.",

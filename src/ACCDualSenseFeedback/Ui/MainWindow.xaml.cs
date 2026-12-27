@@ -192,7 +192,8 @@ public partial class MainWindow : Window
             ApplyState(
                 "waiting-controller",
                 "Waiting for DualSense",
-                "Connect the controller by USB.",
+                // 直通模式下虚拟手柄由 OpenDS 提供，看不到手柄时提示先启动 OpenDS 桥接。
+                status.OpenDsPassthrough ? "Start the OpenDS bridge first." : "Connect the controller by USB.",
                 FindBrush("Brush.Warning"));
             return;
         }
